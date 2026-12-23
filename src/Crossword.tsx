@@ -93,7 +93,7 @@ function readProgress(id: string): Progress {
   return { words: 0, done: false }
 }
 
-export function Board({ item, language, onScore, onDone }: { item: Item; language: Language; onScore: (p: number) => void; onDone?: () => void }) {
+export function Board({ item, language, onScore, onDone, onWords }: { item: Item; language: Language; onScore: (p: number) => void; onDone?: () => void; onWords?: (words: string[]) => void }) {
   const { words, rows, cols } = build(parse(item.data[language]))
   const [value, setValue] = useState<Record<string, string>>({})
   const [down, setDown] = useState(false)
@@ -102,6 +102,7 @@ export function Board({ item, language, onScore, onDone }: { item: Item; languag
 
   useEffect(() => {
     // 5 баллов за слово и 20 за весь кроссворд, каждый раз только однажды
+    onWords?.(solved.map((w) => w.word))
     if (complete) onDone?.()
     const old = readProgress(item.id)
     const next = { words: Math.max(old.words, solved.length), done: old.done || complete }

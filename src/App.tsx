@@ -4,6 +4,8 @@ import './Game.css'
 import Admin from './Admin'
 import Crossword from './Crossword'
 import Path from './Path'
+import Rating from './Rating'
+import Race from './Race'
 import { loadQuestions } from './api'
 import { tg, openLink } from './telegram'
 
@@ -397,6 +399,7 @@ function App() {
   const [admin, setAdmin] = useState(false)
   const [crossword, setCrossword] = useState(false)
   const [path, setPath] = useState(false)
+  const [race, setRace] = useState(() => Boolean(tg()?.initDataUnsafe?.start_param))
   const [, setLoaded] = useState(false)
   const [totalPoints, setTotalPoints] = useState<number>(readSavedTotalPoints)
 
@@ -440,6 +443,7 @@ function App() {
     const back = () => {
       if (admin) setAdmin(false)
       else if (path) setPath(false)
+      else if (race) setRace(false)
       else if (crossword) setCrossword(false)
       else if (activeGame) returnToGames()
       else setTab('home')
@@ -448,7 +452,7 @@ function App() {
       const button = tg()?.initData ? tg().BackButton : null
       if (!button) return
       button.onClick(back)
-      if (admin || path || crossword || activeGame || tab !== 'home') button.show()
+      if (admin || race || path || crossword || activeGame || tab !== 'home') button.show()
       else button.hide()
     }
     sync()
@@ -901,9 +905,15 @@ function App() {
           </button>
         ))}
 
+        <button className="game-card purple" onClick={() => setRace(true)}>
+          <span className="game-icon">🏁</span>
+          <span className="game-card-title">{language === 'ru' ? 'Гонка' : 'Перегони'}</span>
+          <span className="game-arrow">→</span>
+        </button>
+
         <button className="game-card purple" onClick={() => setPath(true)}>
           <span className="game-icon">🗺️</span>
-          <span className="game-card-title">{language === 'ru' ? 'Путешествие' : 'Подорож'}</span>
+          <span className="game-card-title">{language === 'ru' ? 'Путь' : 'Шлях'}</span>
           <span className="game-arrow">→</span>
         </button>
 
@@ -1080,7 +1090,7 @@ function App() {
       <section className="tab-section">
         <h1>{t.ratingTitle}</h1>
 
-        <p className="section-description">{language === 'ru' ? 'Скоро' : 'Незабаром'}</p>
+        <Rating language={language} />
       </section>
     )
   }
@@ -1133,6 +1143,7 @@ function App() {
 
   function renderContent() {
     if (admin) return <Admin onClose={() => setAdmin(false)} />
+    if (race) return <Race language={language} onClose={() => setRace(false)} />
     if (path) return (
       <Path language={language} onClose={() => setPath(false)}
         onScore={(points) => setTotalPoints((previous) => previous + points)} />
@@ -1164,6 +1175,7 @@ function App() {
             setAdmin(false)
             setCrossword(false)
             setPath(false)
+            setRace(false)
             setTab('home')
           }}
         >
@@ -1199,6 +1211,7 @@ function App() {
               setAdmin(false)
               setCrossword(false)
               setPath(false)
+              setRace(false)
               setTab('profile')
             }}
           >
@@ -1209,7 +1222,7 @@ function App() {
 
       <main className="page-content">{renderContent()}</main>
 
-      {!activeGame && !admin && !crossword && !path && (
+      {!activeGame && !admin && !crossword && !path && !race && (
         <nav className="bottom-nav">
           <button
             className={tab === 'home' ? 'active' : ''}
