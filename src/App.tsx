@@ -1114,7 +1114,7 @@ function App() {
       <section className="tab-section">
         <div className="profile-card">
           <div className="profile-avatar">👤</div>
-          <h1>{t.guest}</h1>
+          <h1>{tg()?.initDataUnsafe?.user?.first_name ?? t.guest}</h1>
           <p>{t.homeDescription}</p>
         </div>
 
