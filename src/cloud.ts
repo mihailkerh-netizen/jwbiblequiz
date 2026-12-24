@@ -14,13 +14,19 @@ export async function api(action: string, extra: object = {}) {
     body: JSON.stringify({ initData: tg().initData, action, ...extra }),
     signal: AbortSignal.timeout(6000),
   })
-  if (!res.ok) throw new Error(`Ошибка ${res.status}`)
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(`Ошибка ${res.status}: ${body.error ?? body.message ?? 'функция game не отвечает'}`)
+  }
   return res.json()
 }
 
 const snapshot = () => Object.fromEntries(
   Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).map((k) => [k, localStorage.getItem(k)!]))
 
+// Состояние привязки показывается в профиле
+export let cloudError = ''
+export let isAdmin = false
 let last = ''
 export async function save() {
   const progress = snapshot()
@@ -34,7 +40,8 @@ export async function save() {
 export async function startCloud() {
   if (!online()) return
   try {
-    const { id, player } = await api('load')
+    const { id, player, admin } = await api('load')
+    isAdmin = Boolean(admin)
     const owner = localStorage.getItem('owner_biblequiz')
     const other = owner !== null && owner !== String(id)
     if (other) Object.keys(snapshot()).forEach((k) => localStorage.removeItem(k))
@@ -47,6 +54,7 @@ export async function startCloud() {
     setInterval(run, 5000)
     document.addEventListener('visibilitychange', run)
   } catch (e) {
+    cloudError = (e as Error).message
     console.warn(e) // без сети играем с локальным прогрессом
   }
 }

@@ -14,7 +14,8 @@ const BOT = import.meta.env.VITE_BOT_NAME
 const field = { width: '100%', padding: 12, marginTop: 8, borderRadius: 12, border: '1px solid #ccc' }
 
 export default function Race({ language, onClose }: { language: Language; onClose: () => void }) {
-  const [list, setList] = useState<{ id: string; data: { title: string } }[]>([])
+  const [list, setList] = useState<{ id: string; data: { title: string } }[] | null>(null)
+  const [busy, setBusy] = useState(false)
   const [state, setState] = useState<State | null>(null)
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState('')
@@ -50,15 +51,19 @@ export default function Race({ language, onClose }: { language: Language; onClos
       {!online() ? <p>{ru ? 'Гонка доступна в Telegram' : 'Перегони доступні в Telegram'}</p> : !state ? (
         <>
           <p>{ru ? 'Выбери кроссворд и брось вызов:' : 'Обери кросворд і кинь виклик:'}</p>
-          {list.map((c) => (
-            <button key={c.id} style={field} onClick={() => api('race_create', { cross: c.id, lang: language }).then((r) => join(r.code)).catch(fail)}>{c.data.title}</button>
+          {list?.length === 0 && <p>{ru ? 'Кроссвордов пока нет. Добавь кроссворд в админке.' : 'Кросвордів поки немає. Додай кросворд в адмінці.'}</p>}
+          {list?.map((c) => (
+            <button key={c.id} className="soft-button" style={field} disabled={busy} onClick={() => {
+              setBusy(true); setMsg(ru ? 'Создаём игру…' : 'Створюємо гру…')
+              api('race_create', { cross: c.id, lang: language }).then((r) => join(r.code)).catch(fail).finally(() => setBusy(false))
+            }}>➕ {ru ? 'Создать игру и получить код' : 'Створити гру та отримати код'}: {c.data.title}</button>
           ))}
           <input style={field} placeholder={ru ? 'Или введи код друга' : 'Або введи код друга'} value={code} onChange={(e) => setCode(e.target.value)} />
           <button className="primary-button" style={field} onClick={() => join(code)}>{ru ? 'Присоединиться' : 'Приєднатися'}</button>
         </>
       ) : (
         <>
-          <p>{ru ? 'Код' : 'Код'}: <b>{state.code}</b></p>
+          <p style={{ textAlign: 'center' }}>{ru ? 'Код для друга' : 'Код для друга'}:<br /><b style={{ fontSize: 34, letterSpacing: 4, userSelect: 'all' }}>{state.code}</b></p>
           {BOT && <button className="primary-button" style={field} onClick={invite}>{ru ? 'Пригласить друга' : 'Запросити друга'}</button>}
           {state.players.map((p, i) => (
             <p key={i}>{p.ms !== null ? `${i + 1}. 🏆` : '⏳'} {p.name}{p.me ? (ru ? ' (ты)' : ' (ти)') : ''}: {p.count}/{state.total}{p.ms !== null && ` · ${Math.round(p.ms / 1000)} с`}</p>

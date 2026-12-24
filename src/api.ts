@@ -3,6 +3,7 @@ import { games, type GameQuestion, type GameType } from './data/games'
 const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_KEY
 let token = ''
+export const setToken = (value: string) => { token = value }
 
 export interface Row { id: string; game: GameType; data: Omit<GameQuestion, 'id'> & { image?: string } }
 

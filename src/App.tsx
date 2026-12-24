@@ -6,6 +6,10 @@ import Crossword from './Crossword'
 import Path from './Path'
 import Rating from './Rating'
 import Race from './Race'
+import Mistakes, { addMistake, readMistakes } from './Mistakes'
+import Welcome from './Welcome'
+import Account from './Account'
+import { isAdmin } from './cloud'
 import { loadQuestions } from './api'
 import { tg, openLink } from './telegram'
 
@@ -399,6 +403,7 @@ function App() {
   const [admin, setAdmin] = useState(false)
   const [crossword, setCrossword] = useState(false)
   const [path, setPath] = useState(false)
+  const [review, setReview] = useState(false)
   const [race, setRace] = useState(() => Boolean(tg()?.initDataUnsafe?.start_param))
   const [, setLoaded] = useState(false)
   const [totalPoints, setTotalPoints] = useState<number>(readSavedTotalPoints)
@@ -443,6 +448,7 @@ function App() {
     const back = () => {
       if (admin) setAdmin(false)
       else if (path) setPath(false)
+      else if (review) setReview(false)
       else if (race) setRace(false)
       else if (crossword) setCrossword(false)
       else if (activeGame) returnToGames()
@@ -452,7 +458,7 @@ function App() {
       const button = tg()?.initData ? tg().BackButton : null
       if (!button) return
       button.onClick(back)
-      if (admin || race || path || crossword || activeGame || tab !== 'home') button.show()
+      if (admin || review || race || path || crossword || activeGame || tab !== 'home') button.show()
       else button.hide()
     }
     sync()
@@ -564,6 +570,7 @@ function App() {
 
     setSelectedAnswer(index)
     markQuestionAsSeen(activeGame, difficulty, currentQuestion.id)
+    if (index !== currentQuestion.correctIndex) addMistake(currentQuestion.id)
 
     if (index === currentQuestion.correctIndex) {
       setScore((previous) => previous + POINTS[difficulty])
@@ -572,6 +579,7 @@ function App() {
   }
 
   function nextQuestion() {
+    if (timedOut && currentQuestion) addMistake(currentQuestion.id)
     if (questionIndex + 1 >= questionCount) {
       setFinished(true)
       setGamesPlayed((previous) => previous + 1)
@@ -905,6 +913,12 @@ function App() {
           </button>
         ))}
 
+        <button className="game-card purple" onClick={() => setReview(true)}>
+          <span className="game-icon">🔁</span>
+          <span className="game-card-title">{language === 'ru' ? 'Повторить ошибки' : 'Повторити помилки'} ({readMistakes().length})</span>
+          <span className="game-arrow">→</span>
+        </button>
+
         <button className="game-card purple" onClick={() => setRace(true)}>
           <span className="game-icon">🏁</span>
           <span className="game-card-title">{language === 'ru' ? 'Гонка' : 'Перегони'}</span>
@@ -1136,13 +1150,17 @@ function App() {
           </div>
         </div>
 
-        <button className="text-button" onClick={() => setAdmin(true)}>⚙️ Админ</button>
+        <Account language={language} />
+        {(window.location.search.includes('admin') || isAdmin) && (
+          <button className="text-button" onClick={() => setAdmin(true)}>⚙️ Админ</button>
+        )}
       </section>
     )
   }
 
   function renderContent() {
     if (admin) return <Admin onClose={() => setAdmin(false)} />
+    if (review) return <Mistakes language={language} onClose={() => setReview(false)} />
     if (race) return <Race language={language} onClose={() => setRace(false)} />
     if (path) return (
       <Path language={language} onClose={() => setPath(false)}
@@ -1176,6 +1194,7 @@ function App() {
             setCrossword(false)
             setPath(false)
             setRace(false)
+            setReview(false)
             setTab('home')
           }}
         >
@@ -1212,6 +1231,7 @@ function App() {
               setCrossword(false)
               setPath(false)
               setRace(false)
+              setReview(false)
               setTab('profile')
             }}
           >
@@ -1222,7 +1242,7 @@ function App() {
 
       <main className="page-content">{renderContent()}</main>
 
-      {!activeGame && !admin && !crossword && !path && !race && (
+      {!activeGame && !admin && !crossword && !path && !race && !review && (
         <nav className="bottom-nav">
           <button
             className={tab === 'home' ? 'active' : ''}
@@ -1267,6 +1287,7 @@ function App() {
       )}
 
       <footer className="app-footer">BibleQuiz © 2026</footer>
+      <Welcome language={language} />
     </div>
   )
 }

@@ -1,5 +1,6 @@
-import { useState, type CSSProperties } from 'react'
-import { login, listRows, saveRow, deleteRow, loadQuestions, uploadImage, type Row } from './api'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { login, listRows, saveRow, deleteRow, loadQuestions, uploadImage, setToken, type Row } from './api'
+import { api, isAdmin } from './cloud'
 import { CrosswordAdmin } from './Crossword'
 import { PathAdmin } from './Path'
 
@@ -28,6 +29,11 @@ export default function Admin({ onClose }: { onClose: () => void }) {
     setBusy(false)
   }
   async function refresh() { setRows(await listRows()); await loadQuestions() }
+
+  // Владельца впускаем по Telegram, без пароля
+  useEffect(() => {
+    if (isAdmin) run(async () => { setToken((await api('admin')).token); await refresh(); setLogged(true) })
+  }, [])
 
   const input = (key: keyof Form, label: string) => (
     <label>{label}
