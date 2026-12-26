@@ -25,6 +25,11 @@ export default function Rating({ language }: { language: Language }) {
 
   return (
     <>
+      <p style={{ margin: '0 0 8px', fontWeight: 700 }}>{ru ? '✏️ Впиши свой игровой псевдоним:' : '✏️ Впиши свій ігровий псевдонім:'}</p>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder={ru ? 'Твой игровой псевдоним' : 'Твій ігровий псевдонім'} style={{ flex: 1, padding: 10, borderRadius: 10, border: '1px solid #ccc' }} />
+        <button className="game-secondary-button" style={{ margin: 0 }} onClick={() => api('name', { name }).then(() => { setName(''); setVersion(version + 1) }).catch(fail)}>OK</button>
+      </div>
       <div className="rating-switch">
         <button className={period === 'week' ? 'active' : ''} onClick={() => setPeriod('week')}>{ru ? 'За неделю' : 'За тиждень'}</button>
         <button className={period === 'all' ? 'active' : ''} onClick={() => setPeriod('all')}>{ru ? 'За всё время' : 'За весь час'}</button>
@@ -36,10 +41,6 @@ export default function Rating({ language }: { language: Language }) {
           <b>{i + 1}</b><span style={{ flex: 1, textAlign: 'left' }}>{r.name}</span><b>{r.score}</b>
         </div>
       ))}
-      <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-        <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder={ru ? 'Твой игровой псевдоним' : 'Твій ігровий псевдонім'} style={{ flex: 1, padding: 10, borderRadius: 10, border: '1px solid #ccc' }} />
-        <button className="game-secondary-button" style={{ margin: 0 }} onClick={() => api('name', { name }).then(() => { setName(''); setVersion(version + 1) }).catch(fail)}>OK</button>
-      </div>
     </>
   )
 }
