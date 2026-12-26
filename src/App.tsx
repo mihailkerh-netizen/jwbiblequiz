@@ -830,23 +830,6 @@ function App() {
   function renderHome() {
     return (
       <>
-        <section className="hero-panel">
-          <div className="hero-content">
-            <p className="welcome-label">{t.welcome}</p>
-            <h1>{t.title}</h1>
-            <p>{t.subtitle}</p>
-
-            <button
-              className="primary-button"
-              onClick={() => setTab('games')}
-            >
-              {t.start} →
-            </button>
-          </div>
-
-          <div className="hero-decoration">📖</div>
-        </section>
-
         <section className="section-block">
           <div className="section-heading">
             <h2>{t.daily}</h2>
@@ -966,15 +949,6 @@ function App() {
           <p className="section-description">{t.chooseGameText}</p>
 
           {renderGameCards()}
-
-          <div className="competition-card">
-            <span className="game-icon">🏆</span>
-
-            <div>
-              <h3>{t.competition}</h3>
-              <p>{t.competitionDescription}</p>
-            </div>
-          </div>
         </>
       )
     }
@@ -1173,6 +1147,24 @@ function App() {
     )
   }
 
+  function goTab(next: Tab) {
+    keepScore()
+    setActiveGame(null)
+    setQuestions([])
+    setQuestionIndex(0)
+    setSelectedAnswer(null)
+    setTimedOut(false)
+    setFinished(false)
+    setAdmin(false)
+    setCrossword(false)
+    setPath(false)
+    setRace(false)
+    setAlias(false)
+    setReview(false)
+    setTab(next)
+    window.scrollTo(0, 0)
+  }
+
   function renderContent() {
     if (admin) return <Admin onClose={() => setAdmin(false)} />
     if (review) return <Mistakes language={language} onClose={() => setReview(false)} />
@@ -1260,49 +1252,47 @@ function App() {
 
       <main className="page-content">{renderContent()}</main>
 
-      {!activeGame && !admin && !crossword && !path && !race && !review && (
-        <nav className="bottom-nav">
-          <button
-            className={tab === 'home' ? 'active' : ''}
-            onClick={() => setTab('home')}
-          >
-            <span>⌂</span>
-            {t.home}
-          </button>
+      <nav className="bottom-nav">
+        <button
+          className={tab === 'home' ? 'active' : ''}
+          onClick={() => goTab('home')}
+        >
+          <span>⌂</span>
+          {t.home}
+        </button>
 
-          <button
-            className={tab === 'games' ? 'active' : ''}
-            onClick={() => setTab('games')}
-          >
-            <span>🎮</span>
-            {t.games}
-          </button>
+        <button
+          className={tab === 'games' ? 'active' : ''}
+          onClick={() => goTab('games')}
+        >
+          <span>🎮</span>
+          {t.games}
+        </button>
 
-          <button
-            className={tab === 'library' ? 'active' : ''}
-            onClick={() => setTab('library')}
-          >
-            <span>📚</span>
-            {t.library}
-          </button>
+        <button
+          className={tab === 'library' ? 'active' : ''}
+          onClick={() => goTab('library')}
+        >
+          <span>📚</span>
+          {t.library}
+        </button>
 
-          <button
-            className={tab === 'rating' ? 'active' : ''}
-            onClick={() => setTab('rating')}
-          >
-            <span>🏆</span>
-            {t.rating}
-          </button>
+        <button
+          className={tab === 'rating' ? 'active' : ''}
+          onClick={() => goTab('rating')}
+        >
+          <span>🏆</span>
+          {t.rating}
+        </button>
 
-          <button
-            className={tab === 'profile' ? 'active' : ''}
-            onClick={() => setTab('profile')}
-          >
-            <span>👤</span>
-            {t.profile}
-          </button>
-        </nav>
-      )}
+        <button
+          className={tab === 'profile' ? 'active' : ''}
+          onClick={() => goTab('profile')}
+        >
+          <span>👤</span>
+          {t.profile}
+        </button>
+      </nav>
 
       <footer className="app-footer">BibleQuiz © 2026</footer>
       <Welcome language={language} />

@@ -1356,8 +1356,9 @@ button:disabled {
 ========================================= */
 
 .bottom-nav {
-  position: sticky;
+  position: fixed;
   bottom: 0;
+  left: 0;
   z-index: 40;
   width: 100%;
   display: flex;
@@ -1409,7 +1410,8 @@ button:disabled {
 ========================================= */
 
 .app-footer {
-  padding: 18px 15px 22px;
+  /* запас снизу, чтобы панель не закрывала конец страницы */
+  padding: 18px 15px calc(100px + env(safe-area-inset-bottom));
   color: #a2a4b6;
   font-size: 10px;
   font-weight: 700;
@@ -1650,7 +1652,7 @@ button:disabled {
   }
 
   .app-footer {
-    padding-bottom: 15px;
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
   }
 }
 
