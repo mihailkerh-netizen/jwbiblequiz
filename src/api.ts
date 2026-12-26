@@ -28,7 +28,15 @@ export async function login(email: string, password: string) {
   token = (await call('/auth/v1/token?grant_type=password', 'POST', { email, password })).access_token
 }
 
-export const listRows = (): Promise<Row[]> => call('/rest/v1/questions?select=*&game=in.(quiz,puzzles,people)&order=created_at.desc')
+// Supabase отдаёт не больше 1000 строк за раз, поэтому читаем порциями
+export async function listRows(): Promise<Row[]> {
+  const rows: Row[] = []
+  for (;;) {
+    const part: Row[] = await call(`/rest/v1/questions?select=*&game=in.(quiz,puzzles,people)&order=created_at.desc,id&limit=1000&offset=${rows.length}`)
+    if (!part.length) return rows
+    rows.push(...part)
+  }
+}
 
 export async function saveRow(row: Omit<Row, 'id'>, id?: string) {
   await call('/rest/v1/questions' + (id ? `?id=eq.${id}` : ''), id ? 'PATCH' : 'POST', row)
