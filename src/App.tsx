@@ -6,6 +6,7 @@ import Crossword from './Crossword'
 import Path from './Path'
 import Rating from './Rating'
 import Race from './Race'
+import Alias from './Alias'
 import Mistakes, { addMistake, readMistakes } from './Mistakes'
 import Welcome from './Welcome'
 import Account from './Account'
@@ -404,7 +405,11 @@ function App() {
   const [crossword, setCrossword] = useState(false)
   const [path, setPath] = useState(false)
   const [review, setReview] = useState(false)
-  const [race, setRace] = useState(() => Boolean(tg()?.initDataUnsafe?.start_param))
+  const [race, setRace] = useState(() => {
+    const invite = tg()?.initDataUnsafe?.start_param
+    return Boolean(invite) && !invite!.startsWith('a_')
+  })
+  const [alias, setAlias] = useState(() => Boolean(tg()?.initDataUnsafe?.start_param?.startsWith('a_') || sessionStorage.getItem('alias_room')))
   const [, setLoaded] = useState(false)
   const [totalPoints, setTotalPoints] = useState<number>(readSavedTotalPoints)
 
@@ -450,6 +455,7 @@ function App() {
       else if (path) setPath(false)
       else if (review) setReview(false)
       else if (race) setRace(false)
+      else if (alias) setAlias(false)
       else if (crossword) setCrossword(false)
       else if (activeGame) returnToGames()
       else setTab('home')
@@ -458,7 +464,7 @@ function App() {
       const button = tg()?.initData ? tg().BackButton : null
       if (!button) return
       button.onClick(back)
-      if (admin || review || race || path || crossword || activeGame || tab !== 'home') button.show()
+      if (admin || review || race || alias || path || crossword || activeGame || tab !== 'home') button.show()
       else button.hide()
     }
     sync()
@@ -925,6 +931,15 @@ function App() {
           <span className="game-arrow">→</span>
         </button>
 
+        {/* Пока режим не готов, карточку видит только администратор */}
+        {isAdmin && (
+          <button className="game-card purple" onClick={() => setAlias(true)}>
+            <span className="game-icon">🗣️</span>
+            <span className="game-card-title">{language === 'ru' ? 'Библейский Алиас' : 'Біблійний Аліас'}</span>
+            <span className="game-arrow">→</span>
+          </button>
+        )}
+
         <button className="game-card purple" onClick={() => setPath(true)}>
           <span className="game-icon">🗺️</span>
           <span className="game-card-title">{language === 'ru' ? 'Путь' : 'Шлях'}</span>
@@ -1162,6 +1177,7 @@ function App() {
     if (admin) return <Admin onClose={() => setAdmin(false)} />
     if (review) return <Mistakes language={language} onClose={() => setReview(false)} />
     if (race) return <Race language={language} onClose={() => setRace(false)} />
+    if (alias) return <Alias language={language} onClose={() => setAlias(false)} />
     if (path) return (
       <Path language={language} onClose={() => setPath(false)}
         onScore={(points) => setTotalPoints((previous) => previous + points)} />
@@ -1194,6 +1210,7 @@ function App() {
             setCrossword(false)
             setPath(false)
             setRace(false)
+            setAlias(false)
             setReview(false)
             setTab('home')
           }}
@@ -1231,6 +1248,7 @@ function App() {
               setCrossword(false)
               setPath(false)
               setRace(false)
+              setAlias(false)
               setReview(false)
               setTab('profile')
             }}
