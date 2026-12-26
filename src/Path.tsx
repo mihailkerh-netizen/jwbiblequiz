@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call, saveRow, uploadImage } from './api'
 import { Board } from './Crossword'
+import { isAdmin } from './cloud'
 import type { Language } from './data/games'
 
 type Text = { ru: string; ua: string }
@@ -68,7 +69,8 @@ export default function Path({ language, onScore, onClose }: { language: Languag
   const ru = language === 'ru'
   const today = new Date().toDateString()
   // ?test в адресе открывает всё, только на вашем компьютере
-  const free = import.meta.env.DEV && window.location.search.includes('test')
+  // администратору открыто всё: и миссии, и картинки
+  const free = isAdmin || (import.meta.env.DEV && window.location.search.includes('test'))
   const usedToday = Object.values(done).includes(today)
 
   function finish() {
@@ -111,7 +113,7 @@ export default function Path({ language, onScore, onClose }: { language: Languag
               <div style={{ position: 'relative' }}>
                 <img src={place.img} alt="" style={{ width: '100%', display: 'block' }} />
                 <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
-                  {place.missions.map((_, i) => <div key={i} style={{ flex: 1, background: i < count ? 'transparent' : '#d9d6ee' }} />)}
+                  {place.missions.map((_, i) => <div key={i} style={{ flex: 1, background: isAdmin || i < count ? 'transparent' : '#d9d6ee' }} />)}
                 </div>
               </div>
             )}
