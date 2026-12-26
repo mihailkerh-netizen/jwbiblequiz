@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { online } from './cloud'
 import { tg } from './telegram'
@@ -32,6 +32,21 @@ async function api(action: string, extra: object = {}): Promise<Room> {
 export default function Alias({ language, onClose }: { language: Language; onClose: () => void }) {
   const t = (ru: string, ua: string) => (language === 'ru' ? ru : ua)
   const [room, setRoom] = useState<Room | null>(null)
+  // Запоздавший ответ сервера не должен возвращать уже сыгранное слово
+  const seen = useRef({ key: '', ids: new Set<number>() })
+  const apply = (next: Room) => {
+    const key = `${next.code}:${next.status}:${next.turn}`
+    if (seen.current.key !== key) {
+      const [code, status, turn] = seen.current.key.split(':')
+      if (code === next.code && status === 'playing' && next.status === 'playing' && next.turn < Number(turn)) return
+      seen.current = { key, ids: new Set() }
+    }
+    const { ids } = seen.current
+    const last = [...ids].at(-1)
+    if (next.status === 'playing' && last !== undefined && (!next.running || (next.word && next.word.id !== last && ids.has(next.word.id)))) return
+    if (next.word) ids.add(next.word.id)
+    setRoom(next)
+  }
   const [screen, setScreen] = useState<'menu' | 'create'>('menu')
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState('')
@@ -50,12 +65,12 @@ export default function Alias({ language, onClose }: { language: Language; onClo
     return () => clearInterval(timer)
   }, [room?.running])
   useEffect(() => {
-    if (room?.running && left === 0) api('state', { code: room.code }).then(setRoom).catch(() => {})
+    if (room?.running && left === 0) api('state', { code: room.code }).then(apply).catch(() => {})
   }, [left === 0])
 
   const run = (action: string, extra: object = {}) => {
     setBusy(true); setMsg('')
-    api(action, extra).then(setRoom).catch((e: Error) => setMsg(e.message)).finally(() => setBusy(false))
+    api(action, extra).then(apply).catch((e: Error) => setMsg(e.message)).finally(() => setBusy(false))
   }
 
   // Переход по приглашению и восстановление комнаты после обновления страницы
@@ -71,7 +86,7 @@ export default function Alias({ language, onClose }: { language: Language; onClo
     if (!room?.code) return
     sessionStorage.setItem('alias_room', room.code)
     localStorage.setItem('alias_room', room.code)
-    const refresh = () => { api('state', { code: room.code }).then(setRoom).catch((e: Error) => setMsg(e.message)) }
+    const refresh = () => { api('state', { code: room.code }).then(apply).catch((e: Error) => setMsg(e.message)) }
     const client = createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'alias-rt' } })
     client.channel(`alias:${room.code}`).on('broadcast', { event: 'ping' }, refresh).subscribe()
     const timer = setInterval(refresh, 5000)
@@ -90,7 +105,7 @@ export default function Alias({ language, onClose }: { language: Language; onClo
   const scores = table.map((x) => (
     <p key={x.num}>{room!.status === 'finished' ? `${table.findIndex((y) => y.score === x.score) + 1} ${t('место', 'місце')}: ` : ''}{x.name}{x.me ? ' ✅' : ''} — <b>{x.score}</b> · {t('угадано', 'вгадано')}: {x.guessed}</p>
   ))
-  const leave = () => { sessionStorage.removeItem('alias_room'); setRoom(null); setScreen('menu'); setMsg('') }
+  const leave = () => { seen.current = { key: '', ids: new Set() }; sessionStorage.removeItem('alias_room'); setRoom(null); setScreen('menu'); setMsg('') }
 
   return (
     <section className="game-screen alias">
