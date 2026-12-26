@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, online } from './cloud'
 import { call } from './api'
-import { Board } from './Crossword'
+import { Board, titleFor } from './Crossword'
 import { tg } from './telegram'
 import type { Language } from './data/games'
 
@@ -10,7 +10,7 @@ interface State {
   item: { id: string; data: { title: string; ru: string; ua: string } }
   players: { name: string; count: number; ms: number | null; me: boolean }[]
 }
-const BOT = import.meta.env.VITE_BOT_NAME
+const BOT = import.meta.env.VITE_BOT_NAME?.replace('@', '').trim()
 const field = { width: '100%', padding: 12, marginTop: 8, borderRadius: 12, border: '1px solid #ccc' }
 
 export default function Race({ language, onClose }: { language: Language; onClose: () => void }) {
@@ -20,7 +20,8 @@ export default function Race({ language, onClose }: { language: Language; onClos
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState('')
   const words = useRef<string[]>([])
-  const ru = language === 'ru'
+  // В комнате всё на языке создателя игры, чтобы не смешивались два языка
+  const ru = (state?.lang ?? language) === 'ru'
   const fail = (e: Error) => setMsg(e.message)
   const join = (value: string) => api('race_join', { code: value }).then((s) => { words.current = []; setState(s); setMsg('') }).catch(fail)
 
@@ -56,7 +57,7 @@ export default function Race({ language, onClose }: { language: Language; onClos
             <button key={c.id} className="soft-button" style={field} disabled={busy} onClick={() => {
               setBusy(true); setMsg(ru ? 'Создаём игру…' : 'Створюємо гру…')
               api('race_create', { cross: c.id, lang: language }).then((r) => join(r.code)).catch(fail).finally(() => setBusy(false))
-            }}>➕ {ru ? 'Создать игру и получить код' : 'Створити гру та отримати код'}: {c.data.title}</button>
+            }}>➕ {ru ? 'Создать игру и получить код' : 'Створити гру та отримати код'}: {titleFor(c.data.title, language)}</button>
           ))}
           <input style={field} placeholder={ru ? 'Или введи код друга' : 'Або введи код друга'} value={code} onChange={(e) => setCode(e.target.value)} />
           <button className="primary-button" style={field} onClick={() => join(code)}>{ru ? 'Присоединиться' : 'Приєднатися'}</button>
