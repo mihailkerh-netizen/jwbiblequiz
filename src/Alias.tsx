@@ -7,7 +7,10 @@ import './Alias.css'
 
 interface Room {
   code: string; seconds: number; rounds: number; levels: number; owner: boolean
-  teams: { num: number; name: string; taken: boolean; me: boolean }[]
+  status: 'lobby' | 'playing' | 'finished'; turn: number; round: number
+  active: number | null; running: boolean; left: number; end?: number
+  word: { id: number; ru: string; ua: string; level: number } | null
+  teams: { num: number; name: string; taken: boolean; me: boolean; score: number; guessed: number }[]
 }
 const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_KEY
@@ -22,7 +25,8 @@ async function api(action: string, extra: object = {}): Promise<Room> {
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.error ?? `Ошибка ${res.status}`)
-  return body
+  // Конец хода считаем от остатка с сервера, часы телефона не важны
+  return { ...body, end: Date.now() + body.left }
 }
 
 export default function Alias({ language, onClose }: { language: Language; onClose: () => void }) {
@@ -36,6 +40,17 @@ export default function Alias({ language, onClose }: { language: Language; onClo
   const [seconds, setSeconds] = useState(60)
   const [rounds, setRounds] = useState(3)
   const [levels, setLevels] = useState(1)
+
+  const [now, setNow] = useState(Date.now)
+  const left = room?.running ? Math.max(0, Math.ceil(((room.end ?? 0) - now) / 1000)) : 0
+  useEffect(() => {
+    if (!room?.running) return
+    const timer = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(timer)
+  }, [room?.running])
+  useEffect(() => {
+    if (room?.running && left === 0) api('state', { code: room.code }).then(setRoom).catch(() => {})
+  }, [left === 0])
 
   const run = (action: string, extra: object = {}) => {
     setBusy(true); setMsg('')
@@ -66,6 +81,13 @@ export default function Alias({ language, onClose }: { language: Language; onClo
     .then(() => setMsg(t('Скопировано', 'Скопійовано')))
     .catch(() => setMsg(text))
   const share = () => tg().openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(t('Играем в Библейский Алиас!', 'Граємо в Біблійний Аліас!'))}`)
+  const active = room?.teams.find((x) => x.num === room.active)
+  const myTurn = Boolean(active?.me)
+  const act = (action: string) => run(action, { code: room!.code, turn: room!.turn, word: room!.word?.id })
+  const table = room ? [...room.teams].sort((a, b) => b.score - a.score || b.guessed - a.guessed) : []
+  const scores = table.map((x) => (
+    <p key={x.num}>{room!.status === 'finished' ? `${table.findIndex((y) => y.score === x.score) + 1}. ` : ''}{x.name}{x.me ? ' ✅' : ''} — <b>{x.score}</b> · {t('угадано', 'вгадано')}: {x.guessed}</p>
+  ))
   const leave = () => { sessionStorage.removeItem('alias_room'); setRoom(null); setScreen('menu'); setMsg('') }
 
   return (
@@ -73,7 +95,28 @@ export default function Alias({ language, onClose }: { language: Language; onClo
       <button className="game-back-button" onClick={room ? leave : screen === 'create' ? () => setScreen('menu') : onClose}>← Назад</button>
       <h2>🗣️ {t('Библейский Алиас', 'Біблійний Аліас')}</h2>
       {msg && <p role="status">{msg}</p>}
-      {!online() ? <p>{t('Режим доступен в Telegram', 'Режим доступний у Telegram')}</p> : room ? (
+      {!online() ? <p>{t('Режим доступен в Telegram', 'Режим доступний у Telegram')}</p> : room && room.status === 'playing' ? (
+        <>
+          <p>{t('Круг', 'Коло')} {room.round}/{room.rounds} · {t('Играет', 'Грає')}: <b>{active?.name}</b></p>
+          {room.running && <p className="alias-code">⏱ {left}</p>}
+          {myTurn && !room.running && <button className="primary-button" disabled={busy} onClick={() => act('begin')}>{t('Начать ход', 'Почати хід')}</button>}
+          {!myTurn && !room.running && <p>{t('Ждём, пока команда начнёт ход…', 'Чекаємо, поки команда почне хід…')}</p>}
+          {room.word && left > 0 && (
+            <>
+              <p className="alias-word">{room.word[language]}</p>
+              <p style={{ textAlign: 'center' }}>+{room.word.level}</p>
+              <button className="primary-button" disabled={busy} onClick={() => act('guess')}>✅ {t('Угадали', 'Вгадали')}</button>
+              <button className="soft-button" disabled={busy} onClick={() => act('skip')}>⏭ {t('Пропустить', 'Пропустити')}</button>
+            </>
+          )}
+          {scores}
+        </>
+      ) : room && room.status === 'finished' ? (
+        <>
+          <p className="alias-word">🏆 {table.filter((x) => x.score === table[0].score).map((x) => x.name).join(', ')}</p>
+          {scores}
+        </>
+      ) : room ? (
         <>
           <p className="alias-code">{room.code}</p>
           <button className="soft-button" onClick={() => copy(room.code)}>{t('Скопировать код', 'Скопіювати код')}</button>
@@ -87,6 +130,9 @@ export default function Alias({ language, onClose }: { language: Language; onClo
             </button>
           ))}
           <p>{t('Подключено команд', 'Підключено команд')}: {room.teams.filter((x) => x.taken).length}/{room.teams.length}</p>
+          {room.owner ? (
+            <button className="primary-button" disabled={busy || room.teams.filter((x) => x.taken).length < 2} onClick={() => run('start', { code: room.code })}>▶️ {t('Начать игру', 'Почати гру')}</button>
+          ) : <p>{t('Игру начнёт организатор', 'Гру почне організатор')}</p>}
         </>
       ) : screen === 'menu' ? (
         <>

@@ -1,3 +1,4 @@
 .alias label { display: block; margin-top: 12px; }
 .alias input, .alias select, .alias button:not(.game-back-button) { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 8px; border-radius: 12px; border: 1px solid #ccc; font-size: 16px; }
 .alias-code { text-align: center; font-size: 34px; letter-spacing: 4px; font-weight: 700; user-select: all; }
+.alias-word { text-align: center; font-size: 30px; font-weight: 700; margin: 16px 0; }
