@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { call, deleteRow, saveRow } from './api'
+import { api, online } from './cloud'
 import type { Language } from './data/games'
 
 interface Data { title: string; ru: string; ua: string }
 interface Item { id: string; data: Data }
 interface Word { word: string; clue: string; row: number; col: number; down: boolean; n: number }
 
-const sample: Item = { id: 'sample', data: {
-  title: 'Первый кроссворд',
-  ru: 'АВРААМ - Отец Исаака\nМОИСЕЙ - Вывел израильтян из Египта\nНОЙ - Построил ковчег\nДАВИД - Победил Голиафа\nМАРИЯ - Мать Иисуса\nИОНА - Оказался внутри большой рыбы',
-  ua: 'АВРААМ - Батько Ісаака\nМОЙСЕЙ - Вивів ізраїльтян з Єгипту\nНОЙ - Побудував ковчег\nДАВИД - Переміг Голіафа\nМАРІЯ - Мати Ісуса\nЙОНА - Опинився всередині великої риби',
-} }
-
 const load = (): Promise<Item[]> => call('/rest/v1/questions?select=*&game=eq.crossword&order=created_at')
+
+// Название вида «1. Творение / Творіння» показываем только на выбранном языке
+export function titleFor(title: string, language: Language) {
+  const [, num = '', rest = ''] = title.match(/^(\d+\.\s*)?(.*)$/) ?? []
+  const [ru, ua] = rest.split(' / ')
+  return num + (language === 'ua' && ua ? ua : ru)
+}
 
 function parse(text: string) {
   return text.split('\n').filter((l) => l.trim()).map((line) => {
@@ -93,20 +95,30 @@ function readProgress(id: string): Progress {
   return { words: 0, done: false }
 }
 
-export function Board({ item, language, onScore, onDone, onWords }: { item: Item; language: Language; onScore: (p: number) => void; onDone?: () => void; onWords?: (words: string[]) => void }) {
+function readLetters(key: string): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(key) ?? '{}') } catch { return {} }
+}
+
+export function Board({ item, language, onScore, onDone, onWords, bonus = 20, keep }: { item: Item; language: Language; onScore: (p: number) => void; onDone?: () => void; onWords?: (words: string[]) => void; bonus?: number; keep?: boolean }) {
   const { words, rows, cols } = build(parse(item.data[language]))
-  const [value, setValue] = useState<Record<string, string>>({})
+  // keep: буквы не пропадают, если выйти из кроссворда и вернуться
+  const letters = `biblequiz_crossword_letters_${item.id}_${language}`
+  const [value, setValue] = useState<Record<string, string>>(() => keep ? readLetters(letters) : {})
+  useEffect(() => {
+    if (!keep || !Object.keys(value).length) return
+    try { localStorage.setItem(letters, JSON.stringify(value)) } catch { /* без сохранения */ }
+  }, [value])
   const [down, setDown] = useState(false)
   const solved = words.filter((w) => keys(w).every((k, i) => value[k] === w.word[i]))
   const complete = words.length > 0 && solved.length === words.length
 
   useEffect(() => {
-    // 5 баллов за слово и 20 за весь кроссворд, каждый раз только однажды
+    // 5 баллов за слово и бонус за весь кроссворд, каждый раз только однажды
     onWords?.(solved.map((w) => w.word))
     if (complete) onDone?.()
     const old = readProgress(item.id)
     const next = { words: Math.max(old.words, solved.length), done: old.done || complete }
-    const points = (next.words - old.words) * 5 + (next.done && !old.done ? 20 : 0)
+    const points = (next.words - old.words) * 5 + (next.done && !old.done ? bonus : 0)
     if (!points) return
     try { localStorage.setItem(`biblequiz_crossword_${item.id}`, JSON.stringify(next)) } catch { /* без сохранения */ }
     onScore(points)
@@ -150,18 +162,63 @@ export function Board({ item, language, onScore, onDone, onWords }: { item: Item
   )
 }
 
+interface Times { ms: number | null; elapsed: number | null; top: { name: string; ms: number; me: boolean }[] }
+
+// Кроссворд с секундомером и списком лучших. Время считает сервер с первого открытия
+function Solve({ item, language, onScore }: { item: Item; language: Language; onScore: (p: number) => void }) {
+  const [wasDone] = useState(() => readProgress(item.id).done)
+  const [times, setTimes] = useState<(Times & { at: number }) | null>(null)
+  const [now, setNow] = useState(Date.now())
+  const [failed, setFailed] = useState(false)
+  const words = useRef<string[]>([])
+  const timed = online()
+  const ru = language === 'ru'
+  const sec = (ms: number) => `${Math.round(ms / 1000)} ${ru ? 'с' : 'с'}`
+
+  function send(start: boolean) {
+    if (!timed) return
+    api('cross_time', { cross: item.id, lang: language, words: words.current, start })
+      .then((r: Times) => { setTimes({ ...r, at: Date.now() }); setFailed(false) })
+      .catch(() => setFailed(true))
+  }
+
+  // Уже решённые раньше кроссворды на время не засчитываются
+  useEffect(() => { send(!wasDone) }, [])
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return (
+    <>
+      {times && times.ms !== null && <p style={{ textAlign: 'center' }}>⏱ {ru ? 'Твоё время' : 'Твій час'}: <b>{sec(times.ms)}</b></p>}
+      {times && times.ms === null && times.elapsed !== null && <p style={{ textAlign: 'center' }}>⏱ <b>{sec(times.elapsed + Math.max(0, now - times.at))}</b></p>}
+      <Board item={item} language={language} onScore={onScore} bonus={300} keep onWords={(w) => { words.current = w }} onDone={() => send(false)} />
+      <h2>🏆 {ru ? 'Лучшее время' : 'Найкращий час'}</h2>
+      {!timed && <p>{ru ? 'Рейтинг доступен в Telegram' : 'Рейтинг доступний у Telegram'}</p>}
+      {failed && <p role="status">{ru ? 'Нет связи с сервером' : 'Немає зв’язку із сервером'}</p>}
+      {times?.top.length === 0 && <p>{ru ? 'Пока пусто. Будь первым!' : 'Поки порожньо. Будь першим!'}</p>}
+      {times?.top.map((r, i) => (
+        <div key={i} style={{ display: 'flex', gap: 12, padding: 14, marginTop: 8, borderRadius: 14, background: r.me ? '#e7e2ff' : '#fff', color: '#242943' }}>
+          <b>{i + 1}</b><span style={{ flex: 1, textAlign: 'left' }}>{r.name}</span><b>{sec(r.ms)}</b>
+        </div>
+      ))}
+    </>
+  )
+}
+
 export default function Crossword({ language, onScore, onClose }: { language: Language; onScore: (p: number) => void; onClose: () => void }) {
-  const [items, setItems] = useState<Item[]>([sample])
+  const [items, setItems] = useState<Item[]>([])
   const [current, setCurrent] = useState<Item | null>(null)
-  useEffect(() => { load().then((r) => setItems([sample, ...r])).catch(console.warn) }, [])
+  useEffect(() => { load().then((r) => setItems(r)).catch(console.warn) }, [])
   const ru = language === 'ru'
 
   return (
     <section style={{ maxWidth: 600, margin: '0 auto' }}>
       <button className="game-back-button" onClick={() => current ? setCurrent(null) : onClose()}>← {ru ? 'Назад' : 'Назад'}</button>
-      <div className="section-heading"><h1>{current ? current.data.title : ru ? 'Кроссворды' : 'Кросворди'}</h1></div>
+      <div className="section-heading"><h1>{current ? titleFor(current.data.title, language) : ru ? 'Кроссворды' : 'Кросворди'}</h1></div>
       {current ? (
-        <Board key={current.id + language} item={current} language={language} onScore={onScore} />
+        <Solve key={current.id + language} item={current} language={language} onScore={onScore} />
       ) : (
         <div className="difficulty-list">
           {items.map((item) => {
@@ -170,7 +227,7 @@ export default function Crossword({ language, onScore, onClose }: { language: La
               <button key={item.id} className="difficulty-card difficulty-medium" style={done ? { background: '#e4e4ea', opacity: 0.75 } : undefined} onClick={() => setCurrent(item)}>
                 <span className="game-icon">{done ? '✅' : '✏️'}</span>
                 <span className="difficulty-content">
-                  <strong>{item.data.title}</strong>
+                  <strong>{titleFor(item.data.title, language)}</strong>
                   <small>{done ? (ru ? 'Пройден' : 'Пройдено') : (ru ? 'Ещё не пройден' : 'Ще не пройдено')}</small>
                 </span>
               </button>
