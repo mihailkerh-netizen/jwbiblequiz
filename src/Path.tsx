@@ -9,7 +9,7 @@ type List = { ru: string[]; ua: string[] }
 type Task =
   | { type: 'choice'; q: Text; o: List; c: number; ex: Text; img?: string }
   | { type: 'order'; q: Text; items: List; ex: Text }
-interface Mission { title: Text; ref: string; tasks?: Task[]; cross?: Text }
+interface Mission { title: Text; ref: string; tasks?: Task[]; cross?: Text; img?: string; imgs?: string[] }
 interface Place { n: number; title: Text; img?: string; missions: Mission[] }
 interface Row { id: string; data: Place }
 
@@ -23,7 +23,15 @@ function readDone(): Record<string, string> {
 const shuffle = (length: number) => Array.from({ length }, (_, i) => i).sort(() => Math.random() - 0.5)
 const wide = { width: '100%', marginTop: 10 }
 
-function TaskView({ task, language, next }: { task: Task; language: Language; next: () => void }) {
+// Фото задания: своё, а если его нет, то фото миссии (если их несколько, делим задания поровну)
+function photo(mission: Mission, step: number): string | undefined {
+  const own = mission.tasks?.[step]
+  if (own?.type === 'choice' && own.img) return own.img
+  const list = (mission.imgs?.length ? mission.imgs : [mission.img]).filter(Boolean)
+  return list[Math.floor((step * list.length) / (mission.tasks?.length || 1))]
+}
+
+function TaskView({ task, img, language, next }: { task: Task; img?: string; language: Language; next: () => void }) {
   const [order] = useState(() => shuffle(task.type === 'choice' ? task.o.ru.length : task.items.ru.length))
   const [picked, setPicked] = useState<number[]>([])
   const [wrong, setWrong] = useState(false)
@@ -41,7 +49,7 @@ function TaskView({ task, language, next }: { task: Task; language: Language; ne
   return (
     <div className="question-card">
       <h1>{task.q[language]}</h1>
-      {task.type === 'choice' && task.img && <img src={task.img} alt="" style={{ width: '100%', borderRadius: 16 }} />}
+      {img && <img src={img} alt="" style={{ width: '100%', borderRadius: 16 }} />}
       <div className="answer-list">
         {order.map((i) => (
           <button key={i} className={`answer-option ${picked.includes(i) ? 'answer-correct' : ''}`} disabled={solved || picked.includes(i)} onClick={() => tap(i)}>
@@ -88,10 +96,11 @@ export default function Path({ language, onScore, onClose }: { language: Languag
       <section className="game-screen">
         <button className="game-back-button" onClick={() => setOpen(null)}>← {ru ? 'Назад' : 'Назад'}</button>
         <h2>{mission.title[language]} · {mission.ref}</h2>
+        {mission.cross && photo(mission, 0) && <img src={photo(mission, 0)} alt="" style={{ width: '100%', borderRadius: 16 }} />}
         {mission.cross ? (
           <Board key={open.key + language} item={{ id: open.key, data: { title: '', ...mission.cross } }} language={language} onScore={onScore} onDone={finish} />
         ) : task ? (
-          <TaskView key={step} task={task} language={language} next={() => { if (step + 1 === mission.tasks?.length) finish(); setStep(step + 1) }} />
+          <TaskView key={step} task={task} img={photo(mission, step)} language={language} next={() => { if (step + 1 === mission.tasks?.length) finish(); setStep(step + 1) }} />
         ) : (
           <p className="answer-feedback feedback-correct">🎉 {ru ? 'Миссия пройдена!' : 'Місію пройдено!'}</p>
         )}
