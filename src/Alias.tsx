@@ -36,6 +36,7 @@ export default function Alias({ language, onClose }: { language: Language; onClo
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sure, setSure] = useState(false)
   const [names, setNames] = useState(() => [1, 2].map((n) => `${t('Команда', 'Команда')} ${n}`))
   const [seconds, setSeconds] = useState(60)
   const [rounds, setRounds] = useState(3)
@@ -69,6 +70,7 @@ export default function Alias({ language, onClose }: { language: Language; onClo
   useEffect(() => {
     if (!room?.code) return
     sessionStorage.setItem('alias_room', room.code)
+    localStorage.setItem('alias_room', room.code)
     const refresh = () => { api('state', { code: room.code }).then(setRoom).catch((e: Error) => setMsg(e.message)) }
     const client = createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'alias-rt' } })
     client.channel(`alias:${room.code}`).on('broadcast', { event: 'ping' }, refresh).subscribe()
@@ -86,7 +88,7 @@ export default function Alias({ language, onClose }: { language: Language; onClo
   const act = (action: string) => run(action, { code: room!.code, turn: room!.turn, word: room!.word?.id })
   const table = room ? [...room.teams].sort((a, b) => b.score - a.score || b.guessed - a.guessed) : []
   const scores = table.map((x) => (
-    <p key={x.num}>{room!.status === 'finished' ? `${table.findIndex((y) => y.score === x.score) + 1}. ` : ''}{x.name}{x.me ? ' ✅' : ''} — <b>{x.score}</b> · {t('угадано', 'вгадано')}: {x.guessed}</p>
+    <p key={x.num}>{room!.status === 'finished' ? `${table.findIndex((y) => y.score === x.score) + 1} ${t('место', 'місце')}: ` : ''}{x.name}{x.me ? ' ✅' : ''} — <b>{x.score}</b> · {t('угадано', 'вгадано')}: {x.guessed}</p>
   ))
   const leave = () => { sessionStorage.removeItem('alias_room'); setRoom(null); setScreen('menu'); setMsg('') }
 
@@ -110,11 +112,14 @@ export default function Alias({ language, onClose }: { language: Language; onClo
             </>
           )}
           {scores}
+          {room.owner && !room.running && <button className="soft-button" disabled={busy} onClick={() => act('pass')}>⏩ {t('Пропустить ход этой команды', 'Пропустити хід цієї команди')}</button>}
+          {room.owner && <button className="soft-button" disabled={busy} onClick={() => { if (sure) { setSure(false); act('finish') } else setSure(true) }}>{sure ? t('Точно завершить игру?', 'Точно завершити гру?') : t('Завершить игру', 'Завершити гру')}</button>}
         </>
       ) : room && room.status === 'finished' ? (
         <>
           <p className="alias-word">🏆 {table.filter((x) => x.score === table[0].score).map((x) => x.name).join(', ')}</p>
           {scores}
+          {room.owner ? <button className="primary-button" disabled={busy} onClick={() => act('again')}>🔁 {t('Сыграть ещё раз', 'Зіграти ще раз')}</button> : <p>{t('Организатор может начать новую игру', 'Організатор може почати нову гру')}</p>}
         </>
       ) : room ? (
         <>
@@ -137,6 +142,7 @@ export default function Alias({ language, onClose }: { language: Language; onClo
       ) : screen === 'menu' ? (
         <>
           <button className="primary-button" onClick={() => setScreen('create')}>{t('Создать комнату', 'Створити кімнату')}</button>
+          {localStorage.getItem('alias_room') && <button className="soft-button" disabled={busy} onClick={() => run('state', { code: localStorage.getItem('alias_room') })}>↩️ {t('Вернуться в комнату', 'Повернутися в кімнату')} {localStorage.getItem('alias_room')}</button>}
           <input value={code} onChange={(e) => setCode(e.target.value)} placeholder={t('Код комнаты', 'Код кімнати')} />
           <button className="soft-button" disabled={busy || !code.trim()} onClick={() => run('state', { code })}>{t('Присоединиться', 'Приєднатися')}</button>
         </>
