@@ -5,6 +5,7 @@ import Admin from './Admin'
 import Crossword from './Crossword'
 import Path from './Path'
 import Rating from './Rating'
+import Invite from './Invite'
 import Race from './Race'
 import Alias from './Alias'
 import Mistakes, { addMistake, readMistakes } from './Mistakes'
@@ -830,28 +831,24 @@ function App() {
   function renderHome() {
     return (
       <>
-        <section className="section-block">
-          <div className="section-heading">
-            <h2>{t.daily}</h2>
-          </div>
+        <Invite language={language} />
 
+        <section className="section-block">
           <div className="featured-card">
             <div>
               <span className="featured-label">⭐ BibleQuiz</span>
-              <h3>{t.dailyTitle}</h3>
-              <p>{t.dailyText}</p>
+              <h3>{language === 'ru' ? 'Кроссворды' : 'Кросворди'}</h3>
+              <p>{language === 'ru' ? 'Разгадывай слова и соревнуйся на время.' : 'Розгадуй слова та змагайся на час.'}</p>
 
-              <button
-                className="primary-button"
-                onClick={() => startGame('quiz', (['easy', 'medium', 'hard'] as const)[new Date().getDate() % 3])}
-              >
+              <button className="primary-button" onClick={() => setCrossword(true)}>
                 {t.start} →
               </button>
             </div>
 
-            <div className="featured-icon">🏆</div>
+            <div className="featured-icon">✏️</div>
           </div>
         </section>
+
 
         <section className="section-block">
           <div className="section-heading">
@@ -1106,6 +1103,8 @@ function App() {
           <h1>{tg()?.initDataUnsafe?.user?.first_name ?? t.guest}</h1>
           <p>{t.homeDescription}</p>
         </div>
+
+        <Invite language={language} />
 
         <h2>{t.statistics}</h2>
 
