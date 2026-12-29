@@ -911,14 +911,11 @@ function App() {
           <span className="game-arrow">→</span>
         </button>
 
-        {/* Пока режим не готов, карточку видит только администратор */}
-        {isAdmin && (
-          <button className="game-card purple" onClick={() => setAlias(true)}>
-            <span className="game-icon">🗣️</span>
-            <span className="game-card-title">{language === 'ru' ? 'Библейский Алиас' : 'Біблійний Аліас'}</span>
-            <span className="game-arrow">→</span>
-          </button>
-        )}
+        <button className="game-card purple" onClick={() => setAlias(true)}>
+          <span className="game-icon">🗣️</span>
+          <span className="game-card-title">{language === 'ru' ? 'Библейский Алиас' : 'Біблійний Аліас'}</span>
+          <span className="game-arrow">→</span>
+        </button>
 
         <button className="game-card purple" onClick={() => setPath(true)}>
           <span className="game-icon">🗺️</span>
