@@ -93,7 +93,7 @@ export default function Admin({ onClose }: { onClose: () => void }) {
         </>
       ) : (
         <>
-          {select('game', 'Игра', [['quiz', 'Викторина'], ['puzzles', 'Головоломки'], ['people', 'Персонажи']])}
+          {select('game', 'Игра', [['quiz', 'Викторина'], ['puzzles', 'Головоломки']])}
           {select('difficulty', 'Сложность', [['easy', 'Лёгкий'], ['medium', 'Средний'], ['hard', 'Сложный']])}
           {select('category', 'Тема', [['god', 'Иегова Бог'], ['bible', 'Библия'], ['jesus', 'Иисус Христос'], ['people', 'Персонажи'], ['events', 'События'], ['geography', 'География'], ['prophecy', 'Пророчества'], ['kingdom', 'Царство'], ['worship', 'Поклонение'], ['qualities', 'Качества'], ['family', 'Семья'], ['christians', 'Христиане']])}
           {f.game === 'puzzles' && (

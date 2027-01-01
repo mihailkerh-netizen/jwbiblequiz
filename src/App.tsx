@@ -5,6 +5,7 @@ import Admin from './Admin'
 import Crossword from './Crossword'
 import Path from './Path'
 import Rating from './Rating'
+import Invite from './Invite'
 import Race from './Race'
 import Alias from './Alias'
 import Mistakes, { addMistake, readMistakes } from './Mistakes'
@@ -830,28 +831,24 @@ function App() {
   function renderHome() {
     return (
       <>
-        <section className="section-block">
-          <div className="section-heading">
-            <h2>{t.daily}</h2>
-          </div>
+        <Invite language={language} />
 
+        <section className="section-block">
           <div className="featured-card">
             <div>
               <span className="featured-label">⭐ BibleQuiz</span>
-              <h3>{t.dailyTitle}</h3>
-              <p>{t.dailyText}</p>
+              <h3>{language === 'ru' ? 'Кроссворды' : 'Кросворди'}</h3>
+              <p>{language === 'ru' ? 'Разгадывай слова и соревнуйся на время.' : 'Розгадуй слова та змагайся на час.'}</p>
 
-              <button
-                className="primary-button"
-                onClick={() => startGame('quiz', (['easy', 'medium', 'hard'] as const)[new Date().getDate() % 3])}
-              >
+              <button className="primary-button" onClick={() => setCrossword(true)}>
                 {t.start} →
               </button>
             </div>
 
-            <div className="featured-icon">🏆</div>
+            <div className="featured-icon">✏️</div>
           </div>
         </section>
+
 
         <section className="section-block">
           <div className="section-heading">
@@ -872,7 +869,7 @@ function App() {
   }
 
   function renderGameCards() {
-    const items: GameType[] = ['quiz', 'puzzles', 'people']
+    const items: GameType[] = ['quiz', 'puzzles']
 
     return (
       <div className="game-grid">
@@ -914,14 +911,11 @@ function App() {
           <span className="game-arrow">→</span>
         </button>
 
-        {/* Пока режим не готов, карточку видит только администратор */}
-        {isAdmin && (
-          <button className="game-card purple" onClick={() => setAlias(true)}>
-            <span className="game-icon">🗣️</span>
-            <span className="game-card-title">{language === 'ru' ? 'Библейский Алиас' : 'Біблійний Аліас'}</span>
-            <span className="game-arrow">→</span>
-          </button>
-        )}
+        <button className="game-card purple" onClick={() => setAlias(true)}>
+          <span className="game-icon">🗣️</span>
+          <span className="game-card-title">{language === 'ru' ? 'Библейский Алиас' : 'Біблійний Аліас'}</span>
+          <span className="game-arrow">→</span>
+        </button>
 
         <button className="game-card purple" onClick={() => setPath(true)}>
           <span className="game-icon">🗺️</span>
@@ -1107,6 +1101,8 @@ function App() {
           <p>{t.homeDescription}</p>
         </div>
 
+        <Invite language={language} />
+
         <h2>{t.statistics}</h2>
 
         <div className="profile-stats">
@@ -1168,7 +1164,8 @@ function App() {
   function renderContent() {
     if (admin) return <Admin onClose={() => setAdmin(false)} />
     if (review) return <Mistakes language={language} onClose={() => setReview(false)} />
-    if (race) return <Race language={language} onClose={() => setRace(false)} />
+    if (race) return <Race language={language} onClose={() => setRace(false)}
+      onScore={(points) => setTotalPoints((previous) => previous + points)} />
     if (alias) return <Alias language={language} onClose={() => setAlias(false)} />
     if (path) return (
       <Path language={language} onClose={() => setPath(false)}

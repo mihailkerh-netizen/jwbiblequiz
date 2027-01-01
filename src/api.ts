@@ -62,7 +62,9 @@ const builtIn = { quiz: [...games.quiz], puzzles: [...games.puzzles], people: [.
 
 export async function loadQuestions() {
   const rows = await listRows()
-  for (const type of ['quiz', 'puzzles', 'people'] as const) {
-    games[type] = [...builtIn[type], ...rows.filter((r) => r.game === type).map((r) => ({ ...r.data, id: r.id }))]
-  }
+  const from = (...types: GameType[]) => rows.filter((r) => types.includes(r.game)).map((r) => ({ ...r.data, id: r.id }))
+  // Раздела «Библейские персонажи» больше нет: его вопросы идут в викторину
+  games.quiz = [...builtIn.quiz, ...builtIn.people, ...from('quiz', 'people')]
+  games.puzzles = [...builtIn.puzzles, ...from('puzzles')]
+  games.people = []
 }
