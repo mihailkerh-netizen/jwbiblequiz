@@ -1163,7 +1163,8 @@ function App() {
 
   function renderContent() {
     if (admin) return <Admin onClose={() => setAdmin(false)} />
-    if (review) return <Mistakes language={language} onClose={() => setReview(false)} />
+    if (review) return <Mistakes language={language} onClose={() => setReview(false)}
+      onScore={(points) => setTotalPoints((previous) => previous + points)} />
     if (race) return <Race language={language} onClose={() => setRace(false)}
       onScore={(points) => setTotalPoints((previous) => previous + points)} />
     if (alias) return <Alias language={language} onClose={() => setAlias(false)} />

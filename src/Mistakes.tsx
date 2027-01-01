@@ -19,7 +19,7 @@ function find(): GameQuestion[] {
 }
 const mix = (q?: GameQuestion) => (q ? q.options.ru.map((_, i) => i).sort(() => Math.random() - 0.5) : [])
 
-export default function Mistakes({ language, onClose }: { language: Language; onClose: () => void }) {
+export default function Mistakes({ language, onScore, onClose }: { language: Language; onScore: (p: number) => void; onClose: () => void }) {
   const [queue, setQueue] = useState(find)
   const [order, setOrder] = useState(() => mix(queue[0]))
   const [picked, setPicked] = useState<number | null>(null)
@@ -41,9 +41,14 @@ export default function Mistakes({ language, onClose }: { language: Language; on
         <div className="question-card">
           <p className="game-eyebrow">{ru ? 'Осталось' : 'Залишилося'}: {queue.length}</p>
           <h1>{q.question[language]}</h1>
+          <p>{ru ? 'За верный ответ +30 ⭐' : 'За правильну відповідь +30 ⭐'}</p>
           <div className="answer-list">
             {order.map((i) => (
-              <button key={i} disabled={picked !== null} onClick={() => { setPicked(i); if (i === q.correctIndex) write(readMistakes().filter((id) => id !== q.id)) }}
+              <button key={i} disabled={picked !== null} onClick={() => {
+                setPicked(i)
+                // За каждую исправленную ошибку 30 баллов
+                if (i === q.correctIndex) { write(readMistakes().filter((id) => id !== q.id)); onScore(30) }
+              }}
                 className={`answer-option ${picked === null ? '' : i === q.correctIndex ? 'answer-correct' : i === picked ? 'answer-wrong' : ''}`}>
                 <span>{q.options[language][i]}</span>
               </button>
@@ -51,7 +56,7 @@ export default function Mistakes({ language, onClose }: { language: Language; on
           </div>
           {picked !== null && (
             <>
-              <p className={`answer-feedback ${right ? 'feedback-correct' : 'feedback-wrong'}`}>{q.explanation[language]} {q.bibleReference}</p>
+              <p className={`answer-feedback ${right ? 'feedback-correct' : 'feedback-wrong'}`}>{right && <b>+30 ⭐ </b>}{q.explanation[language]} {q.bibleReference}</p>
               <button className="game-primary-button" onClick={next}>{ru ? 'Дальше' : 'Далі'}</button>
             </>
           )}
